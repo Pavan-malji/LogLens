@@ -1,0 +1,15 @@
+services:
+  db:
+    image: postgres:16
+    container_name: loglens-db
+    environment:
+      POSTGRES_USER: loglens
+      POSTGRES_PASSWORD: loglens_dev_pw
+      POSTGRES_DB: loglens
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+
+volumes:
+  pgdata:
