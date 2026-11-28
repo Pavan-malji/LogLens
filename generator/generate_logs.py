@@ -1,9 +1,10 @@
 import argparse
 import json
+import requests
 import random
 import time
 from datetime import datetime,timezone
-
+API_URL="http://127.0.0.1:8000/logs"
 SERVICES=["auth-service","payment-service","order-service","server-services"]
 # (level, message template). {placeholders} get filled with random values.
 NORMAL_TEMPLATES = [
@@ -33,9 +34,18 @@ def make_log(level,template):
         "level": level,
         "message": message,
     }
+def send_batch(batch):
+    try:
+        response=requests.post(API_URL,json={"logs":batch},timeout=5)
+        print(f"sent {len(batch)} logs -> status {response.status_code}")
+    except requests.exceptions.RequestException as e:
+        print(f"failed to send: {e}")
 
-def run(rate,duration,spike_after):
+def run(rate, duration, spike_after, send):
     start = time.time()
+    batch = []
+    last_sent = time.time()
+
     while time.time() - start < duration:
         elapsed = time.time() - start
         spiking = spike_after is not None and elapsed >= spike_after
@@ -45,8 +55,22 @@ def run(rate,duration,spike_after):
         else:
             level, template = random.choice(NORMAL_TEMPLATES)
 
-        print(json.dumps(make_log(level, template)))
+        log = make_log(level, template)
+
+        if send:
+            batch.append(log)
+            # send once per second, or earlier if batch gets big
+            if time.time() - last_sent >= 1 or len(batch) >= 500:
+                send_batch(batch)
+                batch = []
+                last_sent = time.time()
+        else:
+            print(json.dumps(log))
+
         time.sleep(1 / rate)
+
+    if send and batch:
+        send_batch(batch)  # send whatever is left at the end
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Fake log generator")
@@ -54,5 +78,7 @@ if __name__ == "__main__":
     parser.add_argument("--duration", type=float, default=30, help="seconds to run")
     parser.add_argument("--spike-after", type=float, default=None,
                         help="seconds after which the incident starts")
+    parser.add_argument("--send", action="store_true",
+                        help="send logs to the API instead of printing")
     args = parser.parse_args()
-    run(args.rate, args.duration, args.spike_after)
+    run(args.rate, args.duration, args.spike_after, args.send)
