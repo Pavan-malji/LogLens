@@ -27,22 +27,24 @@ def main():
     print(f"{CONSUMER} started, waiting for batches...")
     while True:
         # block up to 5s waiting for a new message; ">" means "never delivered to anyone yet"
-        resp = r.xreadgroup(GROUP, CONSUMER, {STREAM: ">"}, count=10, block=5000)
+        resp = r.xreadgroup(GROUP, CONSUMER, {STREAM: ">"}, count=50, block=5000)
         if not resp:
             continue
 
         for _stream, messages in resp:
+            ids = []
+            logs = []
             for msg_id, fields in messages:
-                try:
-                    logs = [Row(d) for d in json.loads(fields["batch"])]
-                    db.insert_logs(logs)
-                    r.xack(STREAM, GROUP, msg_id)   # only acknowledge AFTER the DB write succeeds
-                    r.xdel(STREAM,msg_id)
-                    print(f"{CONSUMER} stored {len(logs)} logs")
-                except Exception as e:
-                    print(f"failed on {msg_id}: {e}")  # not acked, so it stays pending for retry
-                    time.sleep(1)
-
+                logs.extend(Row(d) for d in json.loads(fields["batch"]))
+                ids.append(msg_id)
+            try:
+                db.insert_logs(logs)           # one insert for all messages
+                r.xack(STREAM, GROUP, *ids)    # ack all at once
+                r.xdel(STREAM, *ids)
+                print(f"{CONSUMER} stored {len(logs)} logs from {len(ids)} batches")
+            except Exception as e:
+                print(f"failed: {e}")
+                time.sleep(1)
 
 if __name__ == "__main__":
     main()

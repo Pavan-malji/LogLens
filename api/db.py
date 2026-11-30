@@ -21,16 +21,28 @@ def init_db():
             ON logs (timestamp)
         """)
 
+#before, each batch of 100 logs became 100 separate INSERT statements.
+ 
+# def insert_logs(logs):
+#     rows = [(l.timestamp, l.service, l.level, l.message) for l in logs]
+#     with pool.connection() as conn:
+#         with conn.cursor() as cur:
+#             cur.executemany(
+#                 "INSERT INTO logs (timestamp, service, level, message) VALUES (%s, %s, %s, %s)",
+#                 rows,
+#             )
+
+#now bulk loading math stream all the rows in one go 
 
 def insert_logs(logs):
     rows = [(l.timestamp, l.service, l.level, l.message) for l in logs]
     with pool.connection() as conn:
         with conn.cursor() as cur:
-            cur.executemany(
-                "INSERT INTO logs (timestamp, service, level, message) VALUES (%s, %s, %s, %s)",
-                rows,
-            )
-
+            with cur.copy(
+                "COPY logs (timestamp, service, level, message) FROM STDIN"
+            ) as copy:
+                for row in rows:
+                    copy.write_row(row)
 
 def count_logs():
     with pool.connection() as conn:
