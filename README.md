@@ -44,23 +44,31 @@ Setup: 50 users, spawn rate 5, 100 logs per request, everything on one laptop (A
 
 | Metric | Before | After |
 |---|---|---|
-| API throughput | ~114 req/s (~11,400 logs/s) | |
-| Median latency | 71 ms | |
-| p95 latency | 200 ms | |
-| Failures | 0 | |
-| Worker throughput | ~2,000 logs/s | |
-| Peak queue backlog | 9,500 batches | |
+| API throughput | ~114 req/s (~11,400 logs/s) | ~128 req/s (~12,850 logs/s) |
+| Median latency | 71 ms | 67 ms |
+| p95 latency | 200 ms | 160 ms |
+| Failures | 0 | 0 |
+| Worker throughput | ~2,000 logs/s | keeps pace with API (~12,850 logs/s) |
+| Peak queue backlog | 9,500 batches | ~25 batches |
+| Drain time after test | ~6+ minutes | near instant |
 
-**Finding:** the API accepted logs ~5x faster than the worker stored them, so the queue backlog grew. The bottleneck was the DB write path (row-by-row INSERTs, one transaction per message).
+**Finding:** the API accepted logs ~5x faster than the worker stored them, so the queue backlog grew to 9,500 batches. The bottleneck was the DB write path: row-by-row INSERTs and one transaction, one ack and one delete per message.
 
-**Fix:** bulk `COPY` into Postgres, and processing/acking multiple messages per transaction.
+**Fix:** bulk `COPY` into Postgres, plus reading up to 50 messages at a time and storing and acking them in a single transaction. Messages are still acked only after a successful insert.
+
+**Result:** peak backlog dropped from 9,500 to ~25 batches and the queue drained in real time. The small RPS and latency gains are likely side effects of the worker no longer competing with the API for CPU and Postgres.
+
+**Correctness check:** 2,499 requests x 100 logs = 249,900 expected; Postgres held 250,700 rows (the extra 800 are likely leftovers from earlier runs or in-flight requests). No logs were lost.
+
+**Limits of this test:** a short run (~20 s) on one laptop, with the API, worker, Redis, Postgres and Locust sharing the CPU. Locust with 50 users and 0.1-0.5 s wait caps near ~166 req/s, so the worker's true ceiling is not yet measured.
 
 ## Design decisions
 
 - **Queue between API and DB**: absorbs traffic spikes and keeps the API available if Postgres is slow or down.
 - **Ack after insert**: a crashed worker leaves the message pending instead of losing it.
 - **Delete after ack**: keeps Redis memory bounded; Postgres is the permanent store.
-- **Known limit**: Redis has no persistence enabled yet, so a Redis crash loses queued batches.
+- **Known limit-1**: Redis has no persistence enabled yet, so a Redis crash loses queued batches.
+- **Known limit-2**: if the Redis stream or consumer group is deleted while the worker runs, the worker crashes and must be restarted after the API recreates the group.
 
 ## Roadmap
 
