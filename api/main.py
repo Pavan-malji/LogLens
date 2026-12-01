@@ -17,7 +17,7 @@ def health():
 @app.post("/logs",status_code=202)
 def ingest_logs(batch:LogBatch,project=Depends(require_project)):
     # db.insert_logs(batch.logs)
-    queue.publish_batch(batch.logs)
+    queue.publish_batch(project["id"],batch.logs)
     return {"accepted":len(batch.logs),"project":project["name"]}
 @app.get("/logs")
 def list_logs():

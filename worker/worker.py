@@ -13,16 +13,6 @@ STREAM = "logs_stream"
 GROUP = "log_workers"
 CONSUMER = sys.argv[1] if len(sys.argv) > 1 else "worker-1"
 
-
-class Row:
-    """Small stand-in so db.insert_logs can read .timestamp, .service, etc."""
-    def __init__(self, d):
-        self.timestamp = datetime.fromisoformat(d["timestamp"])
-        self.service = d["service"]
-        self.level = d["level"]
-        self.message = d["message"]
-
-
 def main():
     print(f"{CONSUMER} started, waiting for batches...")
     while True:
@@ -33,15 +23,23 @@ def main():
 
         for _stream, messages in resp:
             ids = []
-            logs = []
+            rows = []
             for msg_id, fields in messages:
-                logs.extend(Row(d) for d in json.loads(fields["batch"]))
+                pid = int(fields["project_id"])
+                for d in json.loads(fields["batch"]):
+                    rows.append((
+                        pid,
+                        datetime.fromisoformat(d["timestamp"]),
+                        d["service"],
+                        d["level"],
+                        d["message"],
+                    ))
                 ids.append(msg_id)
             try:
-                db.insert_logs(logs)           # one insert for all messages
-                r.xack(STREAM, GROUP, *ids)    # ack all at once
+                db.insert_logs(rows)
+                r.xack(STREAM, GROUP, *ids)
                 r.xdel(STREAM, *ids)
-                print(f"{CONSUMER} stored {len(logs)} logs from {len(ids)} batches")
+                print(f"{CONSUMER} stored {len(rows)} logs from {len(ids)} batches")
             except Exception as e:
                 print(f"failed: {e}")
                 time.sleep(1)

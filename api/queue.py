@@ -12,7 +12,7 @@ def init_queue():
     except redis.exceptions.ResponseError as e:
         if "BUSYGROUP" not in str(e):
             raise  # group already exists is fine, anything else is a real error
-def publish_batch(logs):
+def publish_batch(project_id,logs):
     payload=[
         {
             "timestamp":l.timestamp.isoformat(),
@@ -22,4 +22,4 @@ def publish_batch(logs):
         }
         for l in logs
     ]
-    r.xadd(STREAM,{"batch":json.dumps(payload)})
+    r.xadd(STREAM,{"project_id":str(project_id),"batch":json.dumps(payload)})

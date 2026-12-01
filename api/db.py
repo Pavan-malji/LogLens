@@ -17,16 +17,26 @@ def init_db():
             )
         """)
         conn.execute("""
-            CREATE INDEX IF NOT EXISTS idx_logs_timestamp
-            ON logs (timestamp)
-        """)
-        conn.execute("""
             CREATE TABLE IF NOT EXISTS projects (
                 id SERIAL PRIMARY KEY,
                 name TEXT NOT NULL UNIQUE,
                 key_hash TEXT NOT NULL UNIQUE,
                 created_at TIMESTAMPTZ NOT NULL DEFAULT now()
             )
+        """)
+         # 3. patch for databases where logs already existed
+        conn.execute("""
+            ALTER TABLE logs
+            ADD COLUMN IF NOT EXISTS project_id INT REFERENCES projects(id)
+        """)
+        # 4. indexes
+        conn.execute("""
+            CREATE INDEX IF NOT EXISTS idx_logs_project_time
+            ON logs (project_id, timestamp)
+        """)
+        conn.execute("""
+            CREATE INDEX IF NOT EXISTS idx_logs_timestamp
+            ON logs (timestamp)
         """)
 
 #before, each batch of 100 logs became 100 separate INSERT statements.
@@ -42,12 +52,12 @@ def init_db():
 
 #now bulk loading math stream all the rows in one go 
 
-def insert_logs(logs):
-    rows = [(l.timestamp, l.service, l.level, l.message) for l in logs]
+def insert_logs(rows):
+    # rows: list of (project_id, timestamp, service, level, message)
     with pool.connection() as conn:
         with conn.cursor() as cur:
             with cur.copy(
-                "COPY logs (timestamp, service, level, message) FROM STDIN"
+                "COPY logs (project_id, timestamp, service, level, message) FROM STDIN"
             ) as copy:
                 for row in rows:
                     copy.write_row(row)
