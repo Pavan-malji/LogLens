@@ -20,6 +20,14 @@ def init_db():
             CREATE INDEX IF NOT EXISTS idx_logs_timestamp
             ON logs (timestamp)
         """)
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS projects (
+                id SERIAL PRIMARY KEY,
+                name TEXT NOT NULL UNIQUE,
+                key_hash TEXT NOT NULL UNIQUE,
+                created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+            )
+        """)
 
 #before, each batch of 100 logs became 100 separate INSERT statements.
  
@@ -59,3 +67,17 @@ def latest_logs(n=5):
             {"timestamp": r[0], "service": r[1], "level": r[2], "message": r[3]}
             for r in cur.fetchall()
         ]
+def create_project(name, key_hash):
+    with pool.connection() as conn:
+        row = conn.execute(
+            "INSERT INTO projects (name, key_hash) VALUES (%s, %s) RETURNING id",
+            (name, key_hash),
+        ).fetchone()
+        return row[0]
+def get_project_by_key_hash(key_hash):
+    with pool.connection() as conn:
+        row = conn.execute(
+            "SELECT id, name FROM projects WHERE key_hash = %s",
+            (key_hash,),
+        ).fetchone()
+    return {"id": row[0], "name": row[1]} if row else None

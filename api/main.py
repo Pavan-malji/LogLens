@@ -1,6 +1,7 @@
-from fastapi import FastAPI
+from fastapi import Depends,FastAPI
 from api import db,queue
 from api.schemas import LogBatch
+from api.auth import require_project
 
 app=FastAPI(title="LogLens API")
 
@@ -14,10 +15,10 @@ def health():
     return {"status":"ok"}
 
 @app.post("/logs",status_code=202)
-def ingest_logs(batch:LogBatch):
+def ingest_logs(batch:LogBatch,project=Depends(require_project)):
     # db.insert_logs(batch.logs)
     queue.publish_batch(batch.logs)
-    return {"accepted":len(batch.logs)}
+    return {"accepted":len(batch.logs),"project":project["name"]}
 @app.get("/logs")
 def list_logs():
     return {"count": db.count_logs(), "latest": db.latest_logs(5)}
