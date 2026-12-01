@@ -1,9 +1,13 @@
 import argparse
+import os
 import json
 import requests
 import random
 import time
 from datetime import datetime,timezone
+from dotenv import load_dotenv
+
+load_dotenv()
 API_URL="http://127.0.0.1:8000/logs"
 SERVICES=["auth-service","payment-service","order-service","server-services"]
 # (level, message template). {placeholders} get filled with random values.
@@ -35,8 +39,9 @@ def make_log(level,template):
         "message": message,
     }
 def send_batch(batch):
+    headers={"X-API-Key":os.environ.get("LOGLENS_API_KEY","")}
     try:
-        response=requests.post(API_URL,json={"logs":batch},timeout=5)
+        response=requests.post(API_URL,json={"logs":batch},headers=headers,timeout=5)
         print(f"sent {len(batch)} logs -> status {response.status_code}")
     except requests.exceptions.RequestException as e:
         print(f"failed to send: {e}")

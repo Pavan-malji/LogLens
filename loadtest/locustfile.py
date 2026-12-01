@@ -1,8 +1,10 @@
-import random
+import random,os
 from datetime import datetime, timezone
 
 from locust import HttpUser, task, between
+from dotenv import load_dotenv
 
+load_dotenv()
 
 def make_batch(size=100):
     now = datetime.now(timezone.utc).isoformat()
@@ -24,4 +26,4 @@ class LogSender(HttpUser):
 
     @task
     def send_logs(self):
-        self.client.post("/logs", json=make_batch())
+        self.client.post("/logs", json=make_batch(),headers={"X_API_key":os.environ.get("LOGLENS_API_KEY","")},)
