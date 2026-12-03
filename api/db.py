@@ -62,16 +62,16 @@ def insert_logs(rows):
                 for row in rows:
                     copy.write_row(row)
 
-def count_logs():
+def count_logs(project_id):
     with pool.connection() as conn:
-        return conn.execute("SELECT COUNT(*) FROM logs").fetchone()[0]
+        return conn.execute("SELECT COUNT(*) FROM logs WHERE project_id = %s", (project_id,)).fetchone()[0]
 
 
-def latest_logs(n=5):
+def latest_logs(project_id, n=5):
     with pool.connection() as conn:
         cur = conn.execute(
-            "SELECT timestamp, service, level, message FROM logs ORDER BY id DESC LIMIT %s",
-            (n,),
+            "SELECT timestamp, service, level, message FROM logs WHERE project_id = %s ORDER BY id DESC LIMIT %s",
+            (project_id, n),
         )
         return [
             {"timestamp": r[0], "service": r[1], "level": r[2], "message": r[3]}

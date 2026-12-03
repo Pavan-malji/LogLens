@@ -20,5 +20,10 @@ def ingest_logs(batch:LogBatch,project=Depends(require_project)):
     queue.publish_batch(project["id"],batch.logs)
     return {"accepted":len(batch.logs),"project":project["name"]}
 @app.get("/logs")
-def list_logs():
-    return {"count": db.count_logs(), "latest": db.latest_logs(5)}
+def list_logs(project=Depends(require_project)):
+    pid=project["id"]
+    return {
+        "project": project["name"],
+        "count": db.count_logs(pid),
+        "latest": db.latest_logs(pid, 5),
+    }
