@@ -1,6 +1,6 @@
 import json
 import redis
-
+import time
 r=redis.Redis(host="localhost",port=6379,decode_responses=True)
 
 STREAM="logs_stream"
@@ -23,3 +23,10 @@ def publish_batch(project_id,logs):
         for l in logs
     ]
     r.xadd(STREAM,{"project_id":str(project_id),"batch":json.dumps(payload)})
+
+def hit_rate_limit(project_id,limit=600,window=60):
+    key=f"rateLimit:{project_id}:{int(time.time()//window)}"
+    count=r.incr(key)
+    if count==1:
+        r.expire(key,window*2)
+    return count>limit
