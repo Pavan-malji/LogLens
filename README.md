@@ -99,13 +99,13 @@ Setup: 50 users, spawn rate 5, 100 logs per request, everything on one laptop (A
 - **Delete after ack**: keeps Redis memory bounded; Postgres is the permanent store.
 - **SHA-256 for API keys** (not bcrypt): keys are long and random, so slow hashing adds cost without adding safety.
 - **Identity from the key, not the request**: the server decides which project a request belongs to.
-
+- **Rate limiting**: per-project fixed-window counter in Redis (`INCR` + `EXPIRE`), 600 requests/minute. Returns `429` with a `Retry-After` header. It counts requests, not logs.
 ## Known limits
 
 - Redis persistence is not enabled, so a Redis crash loses queued batches.
 - If the Redis stream or consumer group is deleted while the worker runs, the worker crashes and must be restarted after the API recreates the group.
 - Every authenticated request does one Postgres lookup (no caching yet).
-
+- Fixed-window limiting allows up to 2x bursts at window boundaries, and reads and writes share one counter.
 ## Roadmap
 
 - [x] Stage 0: log generator
@@ -113,7 +113,7 @@ Setup: 50 users, spawn rate 5, 100 logs per request, everything on one laptop (A
 - [x] Stage 2: Redis queue and worker
 - [x] Stage 3: load testing and first optimization
 - [x] Stage 4: API key auth (hashed keys) and multi-tenant isolation
-- [ ] Rate limiting per project (Redis)
+- [x] Rate limiting per project (Redis)
 - [ ] Re-run load test with auth, consider caching key lookups
 - [ ] Log template mining (Drain)
 - [ ] Anomaly detection (z-score, Isolation Forest)
