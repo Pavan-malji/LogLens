@@ -127,7 +127,7 @@ Auth (one Postgres lookup per request) and rate limiting (one Redis INCR) roughl
 - [x] Stage 3: load testing and first optimization
 - [x] Stage 4: API key auth (hashed keys) and multi-tenant isolation
 - [x] Rate limiting per project (Redis)
-- [ ] Re-run load test with auth, consider caching key lookups
+- [x] Re-run load test with auth, consider caching key lookups
 - [ ] Log template mining (Drain)
 - [ ] Anomaly detection (z-score, Isolation Forest)
 - [ ] Dashboard
