@@ -82,6 +82,19 @@ Setup: 50 users, spawn rate 5, 100 logs per request, everything on one laptop (A
 | Peak queue backlog | 9,500 batches | ~25 batches |
 | Drain time after test | ~6+ minutes | near instant |
 
+
+### Load test with auth + rate limiting (1 min, 50 users)
+
+| Metric | Before auth | With auth + rate limit |
+|---|---|---|
+| RPS | ~128 | ~108 |
+| Median latency | 67 ms | 120 ms |
+| p95 latency | 160 ms | 320 ms |
+| Failures | 0 | 0 |
+| Peak queue backlog | ~25 | 72 |
+
+Auth (one Postgres lookup per request) and rate limiting (one Redis INCR) roughly doubled latency and cut throughput ~15%. Verified 819,400 rows stored for 8,192 requests x 100 logs (at-least-once delivery, no loss). The runs differ in length (20 s vs 1 min), so treat the comparison as approximate.
+
 **Finding:** the API accepted logs ~5x faster than the worker stored them, so the queue backlog grew to 9,500 batches. The bottleneck was the DB write path: row-by-row INSERTs and one transaction, one ack and one delete per message.
 
 **Fix:** bulk `COPY` into Postgres, plus reading up to 50 messages at a time and storing and acking them in a single transaction. Messages are still acked only after a successful insert.

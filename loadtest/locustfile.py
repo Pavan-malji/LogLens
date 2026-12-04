@@ -26,4 +26,11 @@ class LogSender(HttpUser):
 
     @task
     def send_logs(self):
-        self.client.post("/logs", json=make_batch(),headers={"X_API_key":os.environ.get("LOGLENS_API_KEY","")},)
+        with self.client.post(
+            "/logs",
+            json=make_batch(),
+            headers={"X-API-Key": os.environ.get("LOGLENS_API_KEY", "")},
+            catch_response=True,
+        ) as resp:
+            if resp.status_code != 200 and resp.status_code != 202:
+                resp.failure(f"{resp.status_code}: {resp.text}")
