@@ -29,6 +29,9 @@ def init_db():
             ALTER TABLE logs
             ADD COLUMN IF NOT EXISTS project_id INT REFERENCES projects(id)
         """)
+        conn.execute("""
+            ALTER TABLE logs ADD COLUMN IF NOT EXISTS template TEXT
+        """)
         # 4. indexes
         conn.execute("""
             CREATE INDEX IF NOT EXISTS idx_logs_project_time
@@ -57,7 +60,7 @@ def insert_logs(rows):
     with pool.connection() as conn:
         with conn.cursor() as cur:
             with cur.copy(
-                "COPY logs (project_id, timestamp, service, level, message) FROM STDIN"
+                "COPY logs (project_id, timestamp, service, level, message,template) FROM STDIN"
             ) as copy:
                 for row in rows:
                     copy.write_row(row)

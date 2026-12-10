@@ -119,6 +119,8 @@ Auth (one Postgres lookup per request) and rate limiting (one Redis INCR) roughl
 - If the Redis stream or consumer group is deleted while the worker runs, the worker crashes and must be restarted after the API recreates the group.
 - Every authenticated request does one Postgres lookup (no caching yet).
 - Fixed-window limiting allows up to 2x bursts at window boundaries, and reads and writes share one counter.
+-Drain state is in worker memory, so it is relearned after a restart; early rows may carry a more specific template
+
 ## Roadmap
 
 - [x] Stage 0: log generator

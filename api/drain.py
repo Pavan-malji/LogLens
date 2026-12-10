@@ -18,7 +18,7 @@ class Template:
 
 
 class Drain:
-    def __init__(self, threshold=0.5):
+    def __init__(self, threshold=0.7):
         self.threshold = threshold
         self.buckets = {}  # word count -> list of Template
 

@@ -1,7 +1,10 @@
 import json
 import sys
 import time
+from api.drain import Drain
 from datetime import datetime
+
+drains={}
 
 import redis
 
@@ -26,13 +29,16 @@ def main():
             rows = []
             for msg_id, fields in messages:
                 pid = int(fields["project_id"])
+                drain=drains.setdefault(pid,Drain())
                 for d in json.loads(fields["batch"]):
+                    template=drain.add(d["message"]).text()
                     rows.append((
                         pid,
                         datetime.fromisoformat(d["timestamp"]),
                         d["service"],
                         d["level"],
                         d["message"],
+                        template
                     ))
                 ids.append(msg_id)
             try:
