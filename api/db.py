@@ -24,6 +24,20 @@ def init_db():
                 created_at TIMESTAMPTZ NOT NULL DEFAULT now()
             )
         """)
+        #table for incidents
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS incidents (
+                id BIGSERIAL PRIMARY KEY,
+                project_id INT NOT NULL REFERENCES projects(id),
+                minute TIMESTAMPTZ NOT NULL,
+                template TEXT NOT NULL,
+                count INT NOT NULL,
+                mean DOUBLE PRECISION NOT NULL,
+                z DOUBLE PRECISION NOT NULL,
+                created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+                UNIQUE (project_id, minute, template)
+            )
+        """)
          # 3. patch for databases where logs already existed
         conn.execute("""
             ALTER TABLE logs
@@ -94,3 +108,18 @@ def get_project_by_key_hash(key_hash):
             (key_hash,),
         ).fetchone()
     return {"id": row[0], "name": row[1]} if row else None
+def list_project_ids():
+    with pool.connection() as conn:
+        return [r[0] for r in conn.execute("SELECT id FROM projects").fetchall()]
+
+
+def save_incident(project_id, minute, template, count, mean, z):
+    with pool.connection() as conn:
+        conn.execute(
+            """
+            INSERT INTO incidents (project_id, minute, template, count, mean, z)
+            VALUES (%s, %s, %s, %s, %s, %s)
+            ON CONFLICT (project_id, minute, template) DO NOTHING
+            """,
+            (project_id, minute, template, count, mean, z),
+        )
