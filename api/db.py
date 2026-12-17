@@ -123,3 +123,10 @@ def save_incident(project_id, minute, template, count, mean, z):
             """,
             (project_id, minute, template, count, mean, z),
         )
+def incident_minutes(project_id, template):
+    with pool.connection() as conn:
+        rows = conn.execute(
+            "SELECT minute FROM incidents WHERE project_id = %s AND template = %s",
+            (project_id, template),
+        ).fetchall()
+    return {r[0] for r in rows}

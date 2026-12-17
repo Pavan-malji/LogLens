@@ -49,7 +49,13 @@ def detect(project_id, target_minute, history_minutes, z_limit=3.0, min_count=20
     anomalies = []
     for template, per_minute in data.items():
         current = per_minute.get(target_minute, 0)
-        history = [per_minute.get(m, 0) for m in history_minutes]
+            # Get the minutes that have been flagged as incidents
+        flagged = db.incident_minutes(project_id, template)
+        clean = [m for m in history_minutes if m not in flagged]
+        if len(clean) < 5:
+            continue
+        history = [per_minute.get(m, 0) for m in clean]
+
         mean = statistics.mean(history)
         std = max(statistics.pstdev(history), 1.0)  # floor avoids divide by zero
         z = (current - mean) / std
