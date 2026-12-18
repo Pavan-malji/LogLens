@@ -1,4 +1,4 @@
-from fastapi import Depends,FastAPI
+from fastapi import Depends,FastAPI,Query
 from api import db,queue
 from api.schemas import LogBatch
 from api.auth import require_project
@@ -26,4 +26,14 @@ def list_logs(project=Depends(require_project)):
         "project": project["name"],
         "count": db.count_logs(pid),
         "latest": db.latest_logs(pid, 5),
+    }
+
+@app.get("/incidents")
+def list_incidents(
+    limit:int=Query(50,ge=1,le=100),
+    project=Depends(require_project),
+):
+    return {
+        "project": project["name"],
+        "incidents": db.list_incidents(project["id"], limit),
     }

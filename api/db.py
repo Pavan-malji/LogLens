@@ -130,3 +130,14 @@ def incident_minutes(project_id, template):
             (project_id, template),
         ).fetchall()
     return {r[0] for r in rows}
+
+def list_incidents(project_id,limit=50):
+    with pool.connection() as conn:
+        rows=conn.execute(
+        """SELECT minute,template,count,mean,z FROM incidents
+            WHERE project_id=%s
+            ORDER BY minute DESC,Z DESC 
+            LIMIT %s
+        """,(project_id,limit)
+        ).fetchall()
+    return [{"minute":r[0],"template":r[1],"count":r[2],"mean":r[3],"z":r[4]} for r in rows]
