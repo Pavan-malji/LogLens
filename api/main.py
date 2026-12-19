@@ -2,6 +2,8 @@ from fastapi import Depends,FastAPI,Query
 from api import db,queue
 from api.schemas import LogBatch
 from api.auth import require_project
+from pathlib import Path
+from fastapi.responses import FileResponse
 
 app=FastAPI(title="LogLens API")
 
@@ -47,3 +49,7 @@ def list_ml_incidents(
         "project": project["name"],
         "incidents": db.list_ml_incidents(project["id"], limit),
     }
+
+@app.get("/dashboard", include_in_schema=False)
+def dashboard():
+    return FileResponse(Path(__file__).resolve().parent.parent / "dashboard" / "index.html")

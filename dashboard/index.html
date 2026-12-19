@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>LogLens</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  body { font-family: system-ui, sans-serif; margin: 0; background: #0f1419; color: #e6e6e6; }
+  header { padding: 16px 24px; background: #161d26; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+  header h1 { margin: 0; font-size: 20px; margin-right: auto; }
+  input { padding: 8px; width: 340px; max-width: 100%; border-radius: 6px; border: 1px solid #333; background: #0f1419; color: #e6e6e6; }
+  button { padding: 8px 16px; border: 0; border-radius: 6px; background: #2f81f7; color: white; cursor: pointer; }
+  main { padding: 24px; display: grid; gap: 24px; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); }
+  section { background: #161d26; border-radius: 10px; padding: 16px; }
+  h2 { margin-top: 0; font-size: 16px; }
+  .card { border-left: 3px solid #f85149; background: #1c2533; padding: 10px 12px; margin-bottom: 10px; border-radius: 4px; }
+  .card.ml { border-left-color: #d29922; }
+  .meta { color: #8b949e; font-size: 12px; }
+  .summary { margin-top: 8px; font-size: 14px; line-height: 1.4; }
+  .change { font-size: 13px; color: #c9d1d9; }
+  #status { color: #8b949e; font-size: 13px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>LogLens</h1>
+  <input id="key" type="password" placeholder="Paste your API key" autocomplete="off">
+  <button id="load">Load</button>
+  <span id="status"></span>
+</header>
+<main>
+  <section><h2>Spike alerts (z-score)</h2><div id="zs">Enter a key to begin.</div></section>
+  <section><h2>Combined anomalies (Isolation Forest) + explanation</h2><div id="ml"></div></section>
+</main>
+<script>
+  let apiKey = "";          // kept in memory only, never stored
+  let timer = null;
+
+  function el(tag, cls, text) {
+    const e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text !== undefined) e.textContent = text;   // textContent = safe against XSS
+    return e;
+  }
+
+  async function get(path) {
+    const r = await fetch(path, { headers: { "X-API-Key": apiKey } });
+    if (!r.ok) throw new Error(path + " returned " + r.status);
+    return r.json();
+  }
+
+  function renderZ(items) {
+    const box = document.getElementById("zs");
+    box.replaceChildren();
+    if (!items.length) { box.textContent = "No spike alerts."; return; }
+    for (const i of items) {
+      const c = el("div", "card");
+      c.append(el("div", "", i.template));
+      c.append(el("div", "meta",
+        new Date(i.minute).toLocaleString() + "  |  count " + i.count +
+        "  |  usual " + i.mean + "  |  z " + i.z));
+      box.append(c);
+    }
+  }
+
+  function renderML(items) {
+    const box = document.getElementById("ml");
+    box.replaceChildren();
+    if (!items.length) { box.textContent = "No combined anomalies."; return; }
+    for (const i of items) {
+      const c = el("div", "card ml");
+      c.append(el("div", "meta", new Date(i.minute).toLocaleString() + "  |  score " + i.score.toFixed(2)));
+      for (const t of i.top_changes) {
+        c.append(el("div", "change",
+          t.template + ": " + t.count + " (usual " + t.mean + ", z " + t.z + ")"));
+      }
+      c.append(el("div", "summary", i.summary || "(no summary available)"));
+      box.append(c);
+    }
+  }
+
+  async function refresh() {
+    const status = document.getElementById("status");
+    try {
+      const [z, ml] = await Promise.all([get("/incidents"), get("/ml-incidents")]);
+      renderZ(z.incidents);
+      renderML(ml.incidents);
+      status.textContent = "Project: " + z.project + " | updated " + new Date().toLocaleTimeString();
+    } catch (e) {
+      status.textContent = "Error: " + e.message;
+    }
+  }
+
+  document.getElementById("load").onclick = () => {
+    apiKey = document.getElementById("key").value.trim();
+    clearInterval(timer);
+    refresh();
+    timer = setInterval(refresh, 30000);
+  };
+</script>
+</body>
+</html>
