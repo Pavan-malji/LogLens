@@ -1,8 +1,9 @@
 import time
 from datetime import datetime, timedelta,timezone
-from api import db,detector,ml_detector
+from api import db,detector,ml_detector,explainer
 
 HISTORY=10
+DAILY_LLM_CAP = 15   # stay under the free quota
 
 def run_once():
     now = datetime.now(timezone.utc).replace(second=0, microsecond=0)
@@ -16,9 +17,15 @@ def run_once():
         result = ml_detector.detect_ml(pid)
         if result:
             minute, score, changes = result
-            db.save_ml_incident(pid, minute, score, changes)
-            print(f"ML INCIDENT project={pid} {minute:%H:%M} score={score:.2f} top={changes[0]['template']}")
-
+            incident_id = db.save_ml_incident(pid, minute, score, changes)
+            if incident_id is None:
+                continue                      # already saved, don't call the LLM again
+            print(f"ML INCIDENT project={pid} {minute:%H:%M} top={changes[0]['template']}")
+            if db.summaries_today() < DAILY_LLM_CAP:
+                summary = explainer.explain(changes)
+                if summary:
+                    db.set_ml_summary(incident_id, summary)
+                    print("  summary:", summary[:100], "...")
 
 def main():
     print("detector started")

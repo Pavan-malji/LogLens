@@ -57,6 +57,7 @@ def init_db():
         conn.execute("""
             ALTER TABLE logs ADD COLUMN IF NOT EXISTS template TEXT
         """)
+        conn.execute("ALTER TABLE ml_incidents ADD COLUMN IF NOT EXISTS summary TEXT")
         # 4. indexes
         conn.execute("""
             CREATE INDEX IF NOT EXISTS idx_logs_project_time
@@ -153,13 +154,27 @@ def list_incidents(project_id,limit=50):
         ).fetchall()
     return [{"minute":r[0],"template":r[1],"count":r[2],"mean":r[3],"z":r[4]} for r in rows]
 
-def save_ml_incident(project_id,minute,score,top_changes):
+def save_ml_incident(project_id, minute, score, top_changes):
     with pool.connection() as conn:
-        conn.execute(
+        row = conn.execute(
             """
             INSERT INTO ml_incidents (project_id, minute, score, top_changes)
             VALUES (%s, %s, %s, %s)
             ON CONFLICT (project_id, minute) DO NOTHING
+            RETURNING id
             """,
             (project_id, minute, score, json.dumps(top_changes)),
-        )
+        ).fetchone()
+    return row[0] if row else None      # None means it already existed
+
+
+def set_ml_summary(incident_id, summary):
+    with pool.connection() as conn:
+        conn.execute("UPDATE ml_incidents SET summary = %s WHERE id = %s", (summary, incident_id))
+
+
+def summaries_today():
+    with pool.connection() as conn:
+        return conn.execute(
+            "SELECT COUNT(*) FROM ml_incidents WHERE summary IS NOT NULL AND created_at > now() - interval '1 day'"
+        ).fetchone()[0]
