@@ -37,3 +37,13 @@ def list_incidents(
         "project": project["name"],
         "incidents": db.list_incidents(project["id"], limit),
     }
+
+@app.get("/ml-incidents")
+def list_ml_incidents(
+    limit: int = Query(50, ge=1, le=200),
+    project=Depends(require_project),
+):
+    return {
+        "project": project["name"],
+        "incidents": db.list_ml_incidents(project["id"], limit),
+    }

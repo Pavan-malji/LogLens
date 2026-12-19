@@ -178,3 +178,20 @@ def summaries_today():
         return conn.execute(
             "SELECT COUNT(*) FROM ml_incidents WHERE summary IS NOT NULL AND created_at > now() - interval '1 day'"
         ).fetchone()[0]
+
+def list_ml_incidents(project_id, limit=50):
+    with pool.connection() as conn:
+        rows = conn.execute(
+            """
+            SELECT minute, score, top_changes, summary
+            FROM ml_incidents
+            WHERE project_id = %s
+            ORDER BY minute DESC
+            LIMIT %s
+            """,
+            (project_id, limit),
+        ).fetchall()
+    return [
+        {"minute": r[0], "score": r[1], "top_changes": r[2], "summary": r[3]}
+        for r in rows
+    ]
