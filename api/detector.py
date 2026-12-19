@@ -1,7 +1,6 @@
 import statistics
 
 from api import db
-
 def counts_per_minute(project_id):
     with db.pool.connection() as conn:
         rows=conn.execute(

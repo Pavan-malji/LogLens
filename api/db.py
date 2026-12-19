@@ -1,5 +1,5 @@
 from psycopg_pool import ConnectionPool
-
+import json
 DATABASE_URL = "postgresql://loglens:loglens_dev_pw@localhost:5432/loglens"
 
 pool = ConnectionPool(DATABASE_URL, min_size=2, max_size=10, open=True)
@@ -36,6 +36,17 @@ def init_db():
                 z DOUBLE PRECISION NOT NULL,
                 created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
                 UNIQUE (project_id, minute, template)
+            )
+        """)
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS ml_incidents (
+                id BIGSERIAL PRIMARY KEY,
+                project_id INT NOT NULL REFERENCES projects(id),
+                minute TIMESTAMPTZ NOT NULL,
+                score DOUBLE PRECISION NOT NULL,
+                top_changes JSONB NOT NULL,
+                created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+                UNIQUE (project_id, minute)
             )
         """)
          # 3. patch for databases where logs already existed
@@ -141,3 +152,14 @@ def list_incidents(project_id,limit=50):
         """,(project_id,limit)
         ).fetchall()
     return [{"minute":r[0],"template":r[1],"count":r[2],"mean":r[3],"z":r[4]} for r in rows]
+
+def save_ml_incident(project_id,minute,score,top_changes):
+    with pool.connection() as conn:
+        conn.execute(
+            """
+            INSERT INTO ml_incidents (project_id, minute, score, top_changes)
+            VALUES (%s, %s, %s, %s)
+            ON CONFLICT (project_id, minute) DO NOTHING
+            """,
+            (project_id, minute, score, json.dumps(top_changes)),
+        )
